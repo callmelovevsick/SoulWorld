@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulworld:item/left_arm_soul_bone_icon"
+  }
+}

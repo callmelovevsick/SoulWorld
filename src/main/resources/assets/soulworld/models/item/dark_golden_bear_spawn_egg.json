@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulworld:item/dark_golden_bear_spawn_egg_icon"
+  }
+}

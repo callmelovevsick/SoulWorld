@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulworld:item/ghost_tiger_spawn_egg_icon"
+  }
+}

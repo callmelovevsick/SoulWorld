@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "fixed",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "soulworld:item/haotian_hammer"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "soulworld:item/haotian_hammer_3d",
+      "model": {
+        "type": "geckolib:geckolib"
+      }
+    }
+  }
+}

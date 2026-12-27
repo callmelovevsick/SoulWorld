@@ -1,0 +1,12 @@
+{
+  "type": "soulworld:spirit_sea",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:the_end",
+      "features": false,
+      "lakes": false,
+      "layers": []
+    }
+  }
+}
