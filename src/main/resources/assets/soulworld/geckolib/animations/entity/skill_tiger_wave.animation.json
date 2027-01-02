@@ -1,105 +1,88 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "spin": {
-      "loop": true,
-      "animation_length": 0.85,
+    "spawn": {
+      "animation_length": 0.28,
       "bones": {
-        "claws_arc": {
+        "root": {
           "scale": {
-            "0.0": {
-              "post": [
-                0.78,
-                0.78,
-                0.78
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.4167": {
-              "post": [
-                1.26,
-                1.26,
-                1.26
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.8333": {
-              "post": [
-                1,
-                1,
-                1
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
-        "tiger_crest": {
-          "scale": {
-            "0.0": {
-              "post": [
-                0.85,
-                0.85,
-                0.85
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.4167": {
-              "post": [
-                1.2,
-                1.2,
-                1.2
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.8333": {
-              "post": [
-                0.85,
-                0.85,
-                0.85
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
-        "shock_cone": {
-          "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.8333": {
-              "post": [
-                0,
-                0,
-                180
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          },
-          "scale": {
-            "0.0": {
-              "post": [
-                0.75,
-                0.75,
-                1
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.8333": {
-              "post": [
-                1.38,
-                1.38,
-                1
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.35,
+              0.35,
+              0.35
+            ],
+            "0.28": [
+              1.1,
+              1.1,
+              1.1
+            ]
           }
         }
       }
+    },
+    "spin": {
+      "animation_length": 0.85,
+      "bones": {
+        "claws_arc": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              -10.0
+            ],
+            "0.42": [
+              0.0,
+              0.0,
+              10.0
+            ],
+            "0.85": [
+              0.0,
+              0.0,
+              -10.0
+            ]
+          }
+        },
+        "shock_cone": {
+          "scale": {
+            "0.0": [
+              0.95,
+              0.95,
+              0.95
+            ],
+            "0.42": [
+              1.12,
+              1.12,
+              1.12
+            ],
+            "0.85": [
+              0.95,
+              0.95,
+              0.95
+            ]
+          }
+        }
+      },
+      "loop": true
+    },
+    "end": {
+      "animation_length": 0.28,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": [
+              1.1,
+              1.1,
+              1.1
+            ],
+            "0.28": [
+              1.5,
+              1.5,
+              0.1
+            ]
+          }
+        }
+      },
+      "loop": "hold_on_last_frame"
     }
   }
 }

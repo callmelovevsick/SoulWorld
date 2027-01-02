@@ -2,7 +2,9 @@ package com.soulworld.douluo.client.screen;
 
 import com.soulworld.douluo.client.hud.DouluoUiArt;
 import com.soulworld.douluo.core.cultivation.CultivationManager;
+import com.soulworld.douluo.core.cultivation.ElementalCombatHelper;
 import com.soulworld.douluo.core.cultivation.SoulDataHelper;
+import com.soulworld.douluo.core.model.BeastAffinity;
 import com.soulworld.douluo.core.model.MartialSoulEntry;
 import com.soulworld.douluo.core.model.PlayerSoulData;
 import com.soulworld.douluo.core.model.SpiritBoneSlot;
@@ -10,6 +12,7 @@ import com.soulworld.douluo.core.model.SpiritRingData;
 import com.soulworld.douluo.menu.SoulStatusMenu;
 import com.soulworld.douluo.network.ModNetworking;
 import com.soulworld.douluo.registry.ModAttributes;
+import com.soulworld.douluo.skills.SkillDefinitions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -155,14 +158,24 @@ public class SoulStatusScreen extends AbstractContainerScreen<SoulStatusMenu> {
                     SpiritRingData r = display.rings().get(i);
                     DouluoUiArt.drawSpiritRingOrb(gg, rx + 7, rowY - 1, 10, r.tier(), true);
                     String yearTag = DouluoUiArt.formatYearsCompact(r.ageYears());
-                    String skillName = Component.translatable(display.type().skillTranslationKey(i)).getString();
+                    SkillDefinitions.SkillSpec spec = SkillDefinitions.resolveForRing(display.type(), r, i);
+                    String skillName = Component.translatable(spec != null ? spec.translationKey() : display.type().skillTranslationKey(i)).getString();
+                    BeastAffinity aff = r.affinity();
                     String line = font.plainSubstrByWidth(yearTag + " · " + skillName, rw - 26);
-                    gg.drawString(font, line, rx + 19, rowY, DouluoUiArt.TEXT_PRIMARY, false);
+                    int textCol = r.hasBeastVariantSkill() ? (aff.primaryColor() | 0xFF000000) : DouluoUiArt.TEXT_PRIMARY;
+                    gg.drawString(font, line, rx + 19, rowY, textCol, false);
                 } else if (i < 5) {
 
                     DouluoUiArt.drawSpiritRingOrb(gg, rx + 7, rowY - 1, 10, null, false);
                     gg.drawString(font, "—", rx + 20, rowY, 0x5564748B, false);
                 }
+            }
+            BeastAffinity dom = ElementalCombatHelper.dominantAffinity(display);
+            if (dom != null) {
+                int resTier = ElementalCombatHelper.resonanceTier(display, dom);
+                String domText = Component.translatable(dom.elementTranslationKey()).getString()
+                        + (resTier > 0 ? " · C" + resTier : "");
+                gg.drawString(font, domText, rx + rw - 8 - font.width(domText), ry + 21, dom.primaryColor() | 0xFF000000, false);
             }
         }
 

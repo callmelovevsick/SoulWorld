@@ -1,5 +1,6 @@
 package com.soulworld.douluo.core.cultivation;
 
+import com.soulworld.douluo.core.model.BeastAffinity;
 import com.soulworld.douluo.core.model.MartialSoulEntry;
 import com.soulworld.douluo.core.model.MartialSoulType;
 import com.soulworld.douluo.core.model.PlayerSoulData;
@@ -7,6 +8,7 @@ import com.soulworld.douluo.core.model.SpiritBoneData;
 import com.soulworld.douluo.core.model.SpiritRingData;
 import com.soulworld.douluo.network.ModNetworking;
 import com.soulworld.douluo.registry.ModDataComponents;
+import com.soulworld.douluo.skills.SkillDefinitions;
 import com.soulworld.douluo.skills.SkillExecutor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -204,7 +206,11 @@ public final class CultivationManager {
         if (entry.rings().size() >= 9) return false;
 
         int nextSlot = entry.rings().size();
-        SpiritRingData indexedRing = new SpiritRingData(ringData.ageYears(), ringData.beastTypeId(), ringData.beastDisplayName(), nextSlot);
+        BeastAffinity affinity = BeastAffinity.fromBeastId(ringData.beastTypeId());
+        String customSkillId = ringData.hasBeastVariantSkill()
+                ? ringData.customSkillId()
+                : SkillDefinitions.pickCustomSkillForAbsorption(entry, affinity, nextSlot);
+        SpiritRingData indexedRing = new SpiritRingData(ringData.ageYears(), ringData.beastTypeId(), ringData.beastDisplayName(), nextSlot, customSkillId);
         entry.rings().add(indexedRing);
 
         int requiredMinLevel = (nextSlot + 1) * 10;
@@ -223,10 +229,13 @@ public final class CultivationManager {
         SkillExecutor.spawnSummonBurst(player, entry.type());
         SoulDataHelper.sync(player);
 
+        SkillDefinitions.SkillSpec spec = SkillDefinitions.resolveForRing(entry.type(), indexedRing, nextSlot);
+        String skillKey = spec != null ? spec.translationKey() : entry.type().skillTranslationKey(nextSlot);
         player.sendSystemMessage(Component.translatable(
-                "message.soulworld.ring_absorbed",
+                "message.soulworld.ring_absorbed_elem",
                 indexedRing.ageYears(),
-                Component.translatable(entry.type().skillTranslationKey(nextSlot))
+                Component.translatable(skillKey),
+                Component.translatable(affinity.elementTranslationKey())
         ).withStyle(ChatFormatting.GOLD));
         return true;
     }

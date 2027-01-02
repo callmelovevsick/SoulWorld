@@ -87,6 +87,33 @@ public final class ModMobEffects {
                             Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "stunned_no_jump"),
                             -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 
+    public static final DeferredHolder<MobEffect, MobEffect> VENOM_CORROSION = MOB_EFFECTS.register("venom_corrosion",
+            () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x9333EA)
+                    .addAttributeModifier(Attributes.ARMOR,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "venom_corrosion_armor"),
+                            -0.25, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "venom_corrosion_slow"),
+                            -0.18, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
+    public static final DeferredHolder<MobEffect, MobEffect> FROST_SHACKLE = MOB_EFFECTS.register("frost_shackle",
+            () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x22D3EE)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "frost_shackle_slow"),
+                            -0.55, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_DAMAGE,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "frost_shackle_weaken"),
+                            -0.20, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
+    public static final DeferredHolder<MobEffect, MobEffect> GRAVITY_CRUSH = MOB_EFFECTS.register("gravity_crush",
+            () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0xD97706)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "gravity_crush_slow"),
+                            -0.45, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.JUMP_STRENGTH,
+                            Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "gravity_crush_jump"),
+                            -0.65, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
     public static void register(IEventBus modBus) {
         MOB_EFFECTS.register(modBus);
     }

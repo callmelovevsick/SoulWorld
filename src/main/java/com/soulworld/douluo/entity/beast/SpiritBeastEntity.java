@@ -48,10 +48,15 @@ public abstract class SpiritBeastEntity extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> DATA_AGE_YEARS = SynchedEntityData.defineId(SpiritBeastEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_SOUL_REMNANT = SynchedEntityData.defineId(SpiritBeastEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_ATTACK_ANIM_TICKS = SynchedEntityData.defineId(SpiritBeastEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_HURT_ANIM_TICKS = SynchedEntityData.defineId(SpiritBeastEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_SPECIAL_ANIM_TICKS = SynchedEntityData.defineId(SpiritBeastEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WALK_ANIM = RawAnimation.begin().thenLoop("walk");
     private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().thenPlay("attack");
+    private static final RawAnimation SPECIAL_ANIM = RawAnimation.begin().thenPlay("special");
+    private static final RawAnimation HURT_ANIM = RawAnimation.begin().thenPlay("hurt");
+    private static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("death");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     protected int skillCooldown = 60;
@@ -82,6 +87,8 @@ public abstract class SpiritBeastEntity extends Monster implements GeoEntity {
         builder.define(DATA_AGE_YEARS, 100);
         builder.define(DATA_SOUL_REMNANT, false);
         builder.define(DATA_ATTACK_ANIM_TICKS, 0);
+        builder.define(DATA_HURT_ANIM_TICKS, 0);
+        builder.define(DATA_SPECIAL_ANIM_TICKS, 0);
     }
 
     @Override
@@ -179,14 +186,31 @@ public abstract class SpiritBeastEntity extends Monster implements GeoEntity {
         if (atkTicks > 0) {
             entityData.set(DATA_ATTACK_ANIM_TICKS, atkTicks - 1);
         }
+        int hurtTicks = entityData.get(DATA_HURT_ANIM_TICKS);
+        if (hurtTicks > 0) {
+            entityData.set(DATA_HURT_ANIM_TICKS, hurtTicks - 1);
+        }
+        int specialTicks = entityData.get(DATA_SPECIAL_ANIM_TICKS);
+        if (specialTicks > 0) {
+            entityData.set(DATA_SPECIAL_ANIM_TICKS, specialTicks - 1);
+        }
 
         if (skillCooldown > 0) {
             skillCooldown--;
         } else if (getTarget() != null && getTarget().isAlive() && distanceToSqr(getTarget()) < 144.0) {
             performBeastSpecial((ServerLevel) level(), getTarget());
-            triggerAttackAnim();
+            triggerSpecialAnim();
             skillCooldown = isSoulRemnant() ? 90 : 75;
         }
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        boolean hit = super.hurtServer(level, source, amount);
+        if (hit && this.isAlive()) {
+            triggerHurtAnim();
+        }
+        return hit;
     }
 
     @Override
@@ -197,6 +221,14 @@ public abstract class SpiritBeastEntity extends Monster implements GeoEntity {
 
     protected void triggerAttackAnim() {
         entityData.set(DATA_ATTACK_ANIM_TICKS, 16);
+    }
+
+    protected void triggerHurtAnim() {
+        entityData.set(DATA_HURT_ANIM_TICKS, 10);
+    }
+
+    protected void triggerSpecialAnim() {
+        entityData.set(DATA_SPECIAL_ANIM_TICKS, 22);
     }
 
     public int getAgeYears() {
@@ -248,7 +280,16 @@ public abstract class SpiritBeastEntity extends Monster implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("move_controller", 4, state -> {
+        controllers.add(new AnimationController<>("move_controller", 3, state -> {
+            if (this.isDeadOrDying() || this.getHealth() <= 0.0f) {
+                return state.setAndContinue(DEATH_ANIM);
+            }
+            if (entityData.get(DATA_HURT_ANIM_TICKS) > 0) {
+                return state.setAndContinue(HURT_ANIM);
+            }
+            if (entityData.get(DATA_SPECIAL_ANIM_TICKS) > 0) {
+                return state.setAndContinue(SPECIAL_ANIM);
+            }
             if (entityData.get(DATA_ATTACK_ANIM_TICKS) > 0) {
                 return state.setAndContinue(ATTACK_ANIM);
             }

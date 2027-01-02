@@ -59,6 +59,7 @@ public final class ModNetworking {
         registrar.playToServer(ThrowToolSoulPayload.TYPE, ThrowToolSoulPayload.STREAM_CODEC, ModNetworking::handleThrowToolSoul);
         registrar.playToServer(VineGrappleControlPayload.TYPE, VineGrappleControlPayload.STREAM_CODEC, ModNetworking::handleVineGrappleControl);
         registrar.playToServer(NormalAttackSlashPayload.TYPE, NormalAttackSlashPayload.STREAM_CODEC, ModNetworking::handleNormalSlash);
+        registrar.playToServer(SkillChargePayload.TYPE, SkillChargePayload.STREAM_CODEC, ModNetworking::handleSkillCharge);
 
         registrar.playToClient(PlayPlayerAnimPayload.TYPE, PlayPlayerAnimPayload.STREAM_CODEC, ModNetworking::handleClientPlayAnim);
         registrar.playToClient(SpiritSeaWarningPayload.TYPE, SpiritSeaWarningPayload.STREAM_CODEC, ModNetworking::handleClientWarning);
@@ -190,6 +191,14 @@ public final class ModNetworking {
         });
     }
 
+    private static void handleSkillCharge(SkillChargePayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) {
+                SkillExecutor.handleChargeState(player, payload.charging(), payload.branch(), payload.ringIndex());
+            }
+        });
+    }
+
     private static void handleThrowToolSoul(ThrowToolSoulPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) {
@@ -281,6 +290,16 @@ public final class ModNetworking {
     public record NormalAttackSlashPayload() implements CustomPacketPayload {
         public static final Type<NormalAttackSlashPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "normal_attack_slash"));
         public static final StreamCodec<ByteBuf, NormalAttackSlashPayload> STREAM_CODEC = StreamCodec.unit(new NormalAttackSlashPayload());
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record SkillChargePayload(boolean charging, int branch, int ringIndex) implements CustomPacketPayload {
+        public static final Type<SkillChargePayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "skill_charge"));
+        public static final StreamCodec<ByteBuf, SkillChargePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, SkillChargePayload::charging,
+                ByteBufCodecs.VAR_INT, SkillChargePayload::branch,
+                ByteBufCodecs.VAR_INT, SkillChargePayload::ringIndex,
+                SkillChargePayload::new);
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 

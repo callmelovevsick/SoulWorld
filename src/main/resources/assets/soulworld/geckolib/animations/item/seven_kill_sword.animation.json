@@ -2,35 +2,40 @@
   "format_version": "1.8.0",
   "animations": {
     "idle": {
+      "animation_length": 2.4,
       "loop": true,
-      "animation_length": 2,
       "bones": {
-        "sword": {
-          "position": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.0": {
-              "post": [
-                0,
-                0.35,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+        "silver_jewel_and_floral_crest": {
+          "scale": {
+            "0.0": {"vector": [1.0, 1.0, 1.0], "easing": "easeInOutSine"},
+            "1.2": {"vector": [1.04, 1.04, 1.04], "easing": "easeInOutSine"},
+            "2.4": {"vector": [1.0, 1.0, 1.0], "easing": "easeInOutSine"}
+          }
+        }
+      }
+    },
+    "charge": {
+      "animation_length": 0.65,
+      "loop": true,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": {"vector": [1.02, 1.02, 1.02], "easing": "easeInOutSine"},
+            "0.325": {"vector": [1.14, 1.16, 1.14], "easing": "easeInOutSine"},
+            "0.65": {"vector": [1.02, 1.02, 1.02], "easing": "easeInOutSine"}
+          }
+        }
+      }
+    },
+    "strike": {
+      "animation_length": 0.4,
+      "loop": true,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": {"vector": [1.04, 1.06, 1.04], "easing": "easeOutCubic"},
+            "0.14": {"vector": [1.18, 1.24, 1.18], "easing": "easeInOutSine"},
+            "0.4": {"vector": [1.0, 1.0, 1.0], "easing": "easeInOutSine"}
           }
         }
       }

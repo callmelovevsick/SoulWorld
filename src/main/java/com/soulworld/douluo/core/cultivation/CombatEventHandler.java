@@ -307,11 +307,17 @@ public final class CombatEventHandler {
 
             if (attacker.getMainHandItem().getItem() instanceof MartialSoulWeaponItem weapon
                     && victim.level() instanceof ServerLevel sLevel) {
+                var dominant = ElementalCombatHelper.dominantAffinity(data.getActiveSoul());
+                int sparkColor = dominant != null ? dominant.primaryColor() : weapon.getSoulType().themeColor();
                 SkillEffectEntity spark = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), sLevel);
                 spark.setPos(victim.getX(), victim.getY() + victim.getBbHeight() * 0.55, victim.getZ());
                 spark.configure(attacker, SkillEffectEntity.KIND_HIT_SPARK,
-                        weapon.getSoulType().themeColor(), 1.15f, 0.0f, 1.0f, 7, net.minecraft.world.phys.Vec3.ZERO);
+                        sparkColor, 1.15f, 0.0f, 1.0f, 7, net.minecraft.world.phys.Vec3.ZERO);
                 sLevel.addFreshEntity(spark);
+
+                if (dominant != null) {
+                    ElementalCombatHelper.applyElementalImpact(attacker, victim, dominant, dmg, false);
+                }
             }
         }
     }

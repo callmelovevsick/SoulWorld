@@ -48,6 +48,15 @@ public enum MartialSoulType implements StringRepresentable {
         return id;
     }
 
+    public String shortId() {
+        return switch (this) {
+            case HAOTIAN_HAMMER -> "haotian";
+            case BLUE_SILVER_GRASS -> "vine";
+            case WHITE_TIGER -> "tiger";
+            case SEVEN_KILL_SWORD -> "sword";
+        };
+    }
+
     public Category category() {
         return category;
     }

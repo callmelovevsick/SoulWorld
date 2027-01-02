@@ -1,159 +1,139 @@
 {
   "format_version": "1.8.0",
   "animations": {
+    "spawn": {
+      "animation_length": 0.45,
+      "bones": {
+        "outer_circle": {
+          "scale": {
+            "0.0": [
+              0.15,
+              1.0,
+              0.15
+            ],
+            "0.45": [
+              1.05,
+              1.0,
+              1.05
+            ]
+          }
+        },
+        "inner_star": {
+          "scale": {
+            "0.0": [
+              0.15,
+              1.0,
+              0.15
+            ],
+            "0.45": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "pillars": {
+          "position": {
+            "0.0": [
+              0.0,
+              -6.0,
+              0.0
+            ],
+            "0.45": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
     "spin": {
-      "loop": true,
       "animation_length": 2.8,
       "bones": {
-        "pillars": {
-          "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.4167": {
-              "post": [
-                0,
-                -180,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          },
-          "position": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.4167": {
-              "post": [
-                0,
-                2.8,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
-        "crystals": {
-          "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.4167": {
-              "post": [
-                0,
-                -180,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          },
-          "position": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.4167": {
-              "post": [
-                0,
-                4.6,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
         "outer_circle": {
           "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "2.8": [
+              0.0,
+              360.0,
+              0.0
+            ]
           }
         },
         "inner_star": {
           "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.7917": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "2.8": [
+              0.0,
+              -360.0,
+              0.0
+            ]
+          }
+        },
+        "crystals": {
+          "position": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "1.4": [
+              0.0,
+              1.4,
+              0.0
+            ],
+            "2.8": [
+              0.0,
+              0.0,
+              0.0
+            ]
           }
         }
-      }
+      },
+      "loop": true
+    },
+    "end": {
+      "animation_length": 0.35,
+      "bones": {
+        "outer_circle": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "0.35": [
+              0.1,
+              1.0,
+              0.1
+            ]
+          }
+        },
+        "pillars": {
+          "position": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.35": [
+              0.0,
+              -8.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "loop": "hold_on_last_frame"
     }
   }
 }

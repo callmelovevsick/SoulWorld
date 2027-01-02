@@ -98,11 +98,16 @@ public class SkillEffectEntity extends Entity implements GeoEntity {
     private static final EntityDataAccessor<Integer> DATA_OWNER_ID = SynchedEntityData.defineId(SkillEffectEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation SPIN_ANIM = RawAnimation.begin().thenLoop("spin");
+    private static final RawAnimation VFX_SPAWN_ANIM = RawAnimation.begin().thenPlay("spawn").thenLoop("spin");
+    private static final RawAnimation VFX_END_ANIM = RawAnimation.begin().thenPlayAndHold("end");
     private static final RawAnimation DEATH_GOD_PULSE = RawAnimation.begin().thenPlay("pulse");
-    private static final RawAnimation DEATH_GOD_SUSTAIN = RawAnimation.begin().thenLoop("sustain");
+    private static final RawAnimation DEATH_GOD_SUSTAIN = RawAnimation.begin().thenPlay("spawn").thenLoop("sustain");
+    private static final RawAnimation AVATAR_SPAWN = RawAnimation.begin().thenPlay("spawn").thenLoop("idle");
     private static final RawAnimation AVATAR_IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation AVATAR_WALK = RawAnimation.begin().thenLoop("walk");
     private static final RawAnimation AVATAR_ATTACK = RawAnimation.begin().thenPlay("attack");
+
+    public static java.util.function.IntPredicate clientActionCheck = id -> false;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private UUID ownerUuid = new UUID(0L, 0L);
@@ -829,13 +834,17 @@ public class SkillEffectEntity extends Entity implements GeoEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>("spin_controller", 3, state -> {
-            if (getKind() == KIND_DEATH_GOD_DOMAIN) {
+            int kind = getKind();
+            if (kind == KIND_DEATH_GOD_DOMAIN) {
                 return state.setAndContinue(getVariant() == 1 ? DEATH_GOD_SUSTAIN : DEATH_GOD_PULSE);
             }
-            if (getKind() == KIND_AVATAR_HAOTIAN && this.level().isClientSide()) {
+            if (isSoulAvatarKind(kind) && this.level().isClientSide()) {
+                if (this.tickCount < 10) {
+                    return state.setAndContinue(AVATAR_SPAWN);
+                }
                 Entity owner = this.level().getEntity(getOwnerEntityId());
                 if (owner instanceof LivingEntity living) {
-                    if (living.swinging || living.attackAnim > 0.08f) {
+                    if (living.swinging || living.attackAnim > 0.08f || clientActionCheck.test(living.getId())) {
                         return state.setAndContinue(AVATAR_ATTACK);
                     }
                     double dx = living.getX() - living.xo;
@@ -845,6 +854,14 @@ public class SkillEffectEntity extends Entity implements GeoEntity {
                     }
                     return state.setAndContinue(AVATAR_IDLE);
                 }
+                return state.setAndContinue(AVATAR_IDLE);
+            }
+            int maxLife = getMaxLifeTicks();
+            if (maxLife >= 14 && (maxLife - this.tickCount) <= 6) {
+                return state.setAndContinue(VFX_END_ANIM);
+            }
+            if (this.tickCount < 8) {
+                return state.setAndContinue(VFX_SPAWN_ANIM);
             }
             return state.setAndContinue(SPIN_ANIM);
         }));

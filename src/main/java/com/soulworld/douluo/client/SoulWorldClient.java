@@ -24,11 +24,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -68,6 +73,9 @@ public final class SoulWorldClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && mc.screen == null
                 && mc.player.getMainHandItem().getItem() instanceof MartialSoulWeaponItem) {
+            if (!mc.options.getCameraType().isFirstPerson()) {
+                event.setSwingHand(false);
+            }
             ClientPacketDistributor.sendToServer(new ModNetworking.NormalAttackSlashPayload());
         }
     }
@@ -120,6 +128,51 @@ public final class SoulWorldClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.isPaused()) return;
         long gameTime = mc.level.getGameTime();
+
+        if (gameTime % 2 == 0) {
+            boolean inSea = mc.level.dimension().equals(SpiritSeaManager.SPIRIT_SEA_LEVEL);
+            for (Player player : mc.level.players()) {
+                if (!player.onGround() || player.isCrouching() || player.isInWater() || player.getAbilities().flying) continue;
+                PlayerSoulData pData = SoulDataHelper.get(player);
+                if (!pData.isAwakened() || (pData.isMeditating() && !inSea)) continue;
+                if (!player.getMainHandItem().is(ModItems.HAOTIAN_HAMMER.get())) continue;
+                if (PlayerAnimationHandler.isActionPlaying(player.getId())) continue;
+                double dx = player.getX() - player.xo;
+                double dz = player.getZ() - player.zo;
+                double speedSq = dx * dx + dz * dz;
+                if (speedSq < 0.0022) continue;
+
+                float yawRad = (float) Math.toRadians(player.yBodyRot);
+                double fwdX = -Math.sin(yawRad);
+                double fwdZ = Math.cos(yawRad);
+                double rightX = -fwdZ;
+                double rightZ = fwdX;
+                double dragX = player.getX() - fwdX * 1.05 + rightX * 0.54;
+                double dragZ = player.getZ() - fwdZ * 1.05 + rightZ * 0.54;
+                double dragY = player.getY() + 0.08;
+
+                BlockPos groundPos = BlockPos.containing(dragX, player.getY() - 0.25, dragZ);
+                BlockState groundState = mc.level.getBlockState(groundPos);
+                if (!groundState.isAir()) {
+                    mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, groundState),
+                            dragX, dragY, dragZ, -fwdX * 0.06, 0.04, -fwdZ * 0.06);
+                    if (speedSq > 0.035 || gameTime % 4 == 0) {
+                        mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK,
+                                dragX + (mc.level.random.nextDouble() - 0.5) * 0.2,
+                                dragY + 0.05,
+                                dragZ + (mc.level.random.nextDouble() - 0.5) * 0.2,
+                                -fwdX * 0.08, 0.07, -fwdZ * 0.08);
+                    }
+                    int soundMod = speedSq > 0.045 ? 6 : 10;
+                    if (gameTime % soundMod == 0) {
+                        mc.level.playLocalSound(dragX, dragY, dragZ,
+                                SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS,
+                                0.14f, 0.48f + mc.level.random.nextFloat() * 0.10f, false);
+                    }
+                }
+            }
+        }
+
         if (gameTime % 3 != 0) return;
 
         boolean inSpiritSea = mc.level.dimension().equals(SpiritSeaManager.SPIRIT_SEA_LEVEL);
@@ -187,7 +240,17 @@ public final class SoulWorldClient {
             ModNetworking.clientPlayAnimHandler = PlayerAnimationHandler::playOnEntity;
             ModNetworking.clientSpiritWarningHandler = SoulHudOverlay::triggerSpiritSeaWarning;
             ModNetworking.clientCinematicHandler = DouluoCinematicEffects::trigger;
-            ModNetworking.clientVineGrappleHandler = SpiritRingRenderLayer::setVineGrappleAnchor;
+            ModNetworking.clientVineGrappleHandler = (id, active, x, y, z) -> {
+                SpiritRingRenderLayer.setVineGrappleAnchor(id, active, x, y, z);
+                PlayerAnimationHandler.setVineGrappleActive(id, active);
+            };
+            com.soulworld.douluo.entity.effect.SkillEffectEntity.clientActionCheck = PlayerAnimationHandler::isActionPlaying;
+            MartialSoulWeaponItem.clientWeaponAnimState = () -> {
+                if (SoulWorldKeybinds.getHoldingSkillSlot() >= 0) return 1;
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null && PlayerAnimationHandler.isActionPlaying(mc.player.getId())) return 2;
+                return 0;
+            };
         });
     }
 

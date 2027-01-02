@@ -1,87 +1,78 @@
 {
   "format_version": "1.8.0",
   "animations": {
+    "spawn": {
+      "animation_length": 0.3,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": [
+              0.3,
+              0.3,
+              0.3
+            ],
+            "0.3": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
     "spin": {
-      "loop": true,
       "animation_length": 0.75,
       "bones": {
         "core": {
           "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.375": {
-              "post": [
-                -180,
-                -180,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.75": {
-              "post": [
-                -360,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
-        "tail": {
-          "scale": {
-            "0.0": {
-              "post": [
-                0.92,
-                0.9,
-                0.92
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.375": {
-              "post": [
-                1.18,
-                1.22,
-                1.18
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.75": {
-              "post": [
-                0.92,
-                0.9,
-                0.92
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.75": [
+              360.0,
+              180.0,
+              0.0
+            ]
           }
         },
         "sparks": {
           "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.75": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.75": [
+              0.0,
+              -360.0,
+              0.0
+            ]
           }
         }
-      }
+      },
+      "loop": true
+    },
+    "end": {
+      "animation_length": 0.3,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "0.3": [
+              1.8,
+              0.2,
+              1.8
+            ]
+          }
+        }
+      },
+      "loop": "hold_on_last_frame"
     }
   }
 }

@@ -93,6 +93,9 @@ public final class SoulWorldKeybinds {
             return;
         }
         if (!mc.player.isAlive() || mc.player.isDeadOrDying()) {
+            if (holdingSkillSlot >= 0) {
+                ClientPacketDistributor.sendToServer(new ModNetworking.SkillChargePayload(false, 0, -1));
+            }
             prevSkillMode = false;
             lockedHotbarSlot = -1;
             selectedSkillSlot = 0;
@@ -148,6 +151,9 @@ public final class SoulWorldKeybinds {
                 }
             }
         } else {
+            if (holdingSkillSlot >= 0) {
+                ClientPacketDistributor.sendToServer(new ModNetworking.SkillChargePayload(false, 0, -1));
+            }
             lockedHotbarSlot = -1;
             holdingSkillSlot = -1;
             holdingKeyCode = -1;
@@ -265,10 +271,14 @@ public final class SoulWorldKeybinds {
                 unlockedCount = active != null ? active.rings().size() : 0;
             }
             if (matchedSlot < unlockedCount) {
+                boolean freshPress = holdingSkillSlot != matchedSlot;
                 selectedSkillSlot = matchedSlot;
                 holdingSkillSlot = matchedSlot;
                 holdingKeyCode = key;
                 holdingTicks = 0;
+                if (freshPress) {
+                    ClientPacketDistributor.sendToServer(new ModNetworking.SkillChargePayload(true, data.getSkillBranch(), matchedSlot));
+                }
             }
         }
     }

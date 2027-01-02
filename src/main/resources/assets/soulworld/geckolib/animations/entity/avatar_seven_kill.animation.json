@@ -1,121 +1,210 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "spin": {
-      "loop": true,
-      "animation_length": 2.6,
+    "spawn": {
+      "animation_length": 0.55,
       "bones": {
-        "emperor_sword": {
+        "root": {
           "position": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.2917": {
-              "post": [
-                0,
-                2.6,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.5833": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              24.0,
+              0.0
+            ],
+            "0.55": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "scale": {
+            "0.0": [
+              0.4,
+              0.4,
+              0.4
+            ],
+            "0.55": [
+              1.0,
+              1.0,
+              1.0
+            ]
           }
         },
         "sword_wheel": {
           "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.2917": {
-              "post": [
-                0,
-                0,
-                180
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.5833": {
-              "post": [
-                0,
-                0,
-                360
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          }
-        },
-        "wing_swords": {
-          "position": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.2917": {
-              "post": [
-                0,
-                1.6,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.5833": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          },
-          "scale": {
-            "0.0": {
-              "post": [
-                1,
-                1,
-                1
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.2917": {
-              "post": [
-                1.04,
-                1.04,
-                1.04
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "2.5833": {
-              "post": [
-                1,
-                1,
-                1
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.55": [
+              0.0,
+              0.0,
+              180.0
+            ]
           }
         }
       }
+    },
+    "idle": {
+      "animation_length": 2.4,
+      "bones": {
+        "emperor_sword": {
+          "position": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "1.2": [
+              0.0,
+              1.5,
+              0.0
+            ],
+            "2.4": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "sword_wheel": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "2.4": [
+              0.0,
+              0.0,
+              360.0
+            ]
+          }
+        },
+        "wing_swords": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "1.2": [
+              4.0,
+              0.0,
+              0.0
+            ],
+            "2.4": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "loop": true
+    },
+    "walk": {
+      "animation_length": 1.0,
+      "bones": {
+        "emperor_sword": {
+          "rotation": {
+            "0.0": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "0.5": [
+              12.0,
+              0.0,
+              0.0
+            ],
+            "1.0": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "sword_wheel": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "1.0": [
+              0.0,
+              0.0,
+              360.0
+            ]
+          }
+        }
+      },
+      "loop": true
+    },
+    "attack": {
+      "animation_length": 0.5,
+      "bones": {
+        "emperor_sword": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.14": [
+              -24.0,
+              0.0,
+              0.0
+            ],
+            "0.3": [
+              48.0,
+              0.0,
+              0.0
+            ],
+            "0.5": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "sword_wheel": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.5": [
+              0.0,
+              0.0,
+              360.0
+            ]
+          }
+        }
+      }
+    },
+    "spin": {
+      "animation_length": 2.4,
+      "bones": {
+        "sword_wheel": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "2.4": [
+              0.0,
+              0.0,
+              360.0
+            ]
+          }
+        }
+      },
+      "loop": true
     }
   }
 }

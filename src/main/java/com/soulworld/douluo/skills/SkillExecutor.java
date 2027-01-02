@@ -1,7 +1,9 @@
 package com.soulworld.douluo.skills;
 
+import com.soulworld.douluo.core.cultivation.ElementalCombatHelper;
 import com.soulworld.douluo.core.cultivation.SoulDataHelper;
 import com.soulworld.douluo.core.cultivation.StatCalculator;
+import com.soulworld.douluo.core.model.BeastAffinity;
 import com.soulworld.douluo.core.model.MartialSoulEntry;
 import com.soulworld.douluo.core.model.MartialSoulType;
 import com.soulworld.douluo.core.model.PlayerSoulData;
@@ -436,7 +438,7 @@ public final class SkillExecutor {
         level.addFreshEntity(proj);
 
         ModNetworking.broadcastPlayerAnimation(player,
-                active.type() == MartialSoulType.HAOTIAN_HAMMER ? "hammer_slam" : "sword_slash");
+                active.type() == MartialSoulType.HAOTIAN_HAMMER ? "tool_throw_hammer" : "tool_throw_sword");
         level.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1.15f,
                 active.type() == MartialSoulType.HAOTIAN_HAMMER ? 0.72f : 1.18f);
         player.displayClientMessage(Component.translatable("message.soulworld.tool_thrown",
@@ -490,6 +492,30 @@ public final class SkillExecutor {
         }
     }
 
+    public static void handleChargeState(ServerPlayer player, boolean charging, int branch, int ringIndex) {
+        PlayerSoulData data = SoulDataHelper.get(player);
+        if (!data.isAwakened() || !player.isAlive()) return;
+        if (!charging) {
+            ModNetworking.broadcastPlayerAnimation(player, "stop_charge");
+            return;
+        }
+        if (branch == PlayerSoulData.BRANCH_DOMAIN) {
+            if (data.isDeathGodDomainUnlocked()) {
+                ModNetworking.broadcastPlayerAnimation(player, "domain_charge");
+            }
+            return;
+        }
+        MartialSoulEntry active = data.getActiveSoul();
+        if (active == null) return;
+        String suffix = switch (active.type()) {
+            case HAOTIAN_HAMMER -> "haotian";
+            case SEVEN_KILL_SWORD -> "sword";
+            case WHITE_TIGER -> "tiger";
+            case BLUE_SILVER_GRASS -> "vine";
+        };
+        ModNetworking.broadcastPlayerAnimation(player, "charge_" + suffix);
+    }
+
     public static void castSkill(ServerPlayer player, int ringIndex) {
         PlayerSoulData data = SoulDataHelper.get(player);
         if (!data.isAwakened()) return;
@@ -504,7 +530,8 @@ public final class SkillExecutor {
             return;
         }
 
-        SkillDefinitions.SkillSpec spec = SkillDefinitions.get(active.type(), ringIndex);
+        SpiritRingData ring = active.rings().get(ringIndex);
+        SkillDefinitions.SkillSpec spec = SkillDefinitions.resolveForRing(active.type(), ring, ringIndex);
         if (spec == null) return;
 
         String cooldownKey = active.type().id() + "_" + ringIndex;
@@ -516,40 +543,69 @@ public final class SkillExecutor {
             return;
         }
 
-        if (data.getSpiritPower() < spec.spiritCost()) {
+        if (!player.isCreative() && data.getSpiritPower() < spec.spiritCost()) {
             player.displayClientMessage(Component.translatable("message.soulworld.low_spirit_power").withStyle(ChatFormatting.BLUE), true);
             return;
         }
 
-        SpiritRingData ring = active.rings().get(ringIndex);
+        BeastAffinity affinity = spec.variantAffinity() != null ? spec.variantAffinity() : ring.affinity();
+        float resonanceMult = ElementalCombatHelper.resonanceMultiplier(active, affinity);
         double ringScale = ring.powerMultiplier();
         double baseAtk = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
 
         double ringFactor = 0.82 + Math.sqrt(Math.max(0.5, ringScale)) * 0.42;
         double soulSupremacy = active.type() == MartialSoulType.HAOTIAN_HAMMER ? 1.15 : 1.0;
-        float skillDmg = (float) ((baseAtk + 4.0) * spec.baseDamageMultiplier() * ringFactor * soulSupremacy);
+        float skillDmg = (float) ((baseAtk + 4.0) * spec.baseDamageMultiplier() * ringFactor * soulSupremacy * resonanceMult);
 
-        data.setSpiritPower(data.getSpiritPower() - spec.spiritCost());
+        if (!player.isCreative()) {
+            data.setSpiritPower(data.getSpiritPower() - spec.spiritCost());
+        }
         int cd = Math.max(25, (int) (spec.cooldownTicks() / Math.max(1.0, 0.8 + Math.log10(Math.max(10, ring.ageYears())) * 0.15)));
         data.getSkillCooldowns().put(cooldownKey, now + cd);
         data.setMeditating(false);
         SoulDataHelper.sync(player);
 
-        String palAnim = (spec.kind() == SkillDefinitions.Kind.AVATAR
-                || spec.kind() == SkillDefinitions.Kind.DOMAIN
-                || spec.kind() == SkillDefinitions.Kind.ULTIMATE)
-                ? "hover_cast" : spec.palAnimation();
+        int fxColor = spec.isBeastVariant() ? affinity.primaryColor() : ring.tier().argb();
+        playSkillCastAnimation(player, active.type(), spec, ringIndex, fxColor);
+        executeEffect(player, player.level(), active.type(), spec, skillDmg, affinity, fxColor);
+    }
+
+    public static void castSkillPreviewDirect(ServerPlayer player, SkillDefinitions.SkillSpec spec) {
+        if (player == null || spec == null) return;
+        BeastAffinity affinity = spec.variantAffinity() != null ? spec.variantAffinity() : BeastAffinity.DARK_GOLD;
+        double baseAtk = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float skillDmg = (float) ((baseAtk + 6.0) * spec.baseDamageMultiplier() * 1.45);
+        int fxColor = spec.isBeastVariant() ? affinity.primaryColor() : spec.soulType().themeColor();
+        playSkillCastAnimation(player, spec.soulType(), spec, Math.max(0, spec.ringIndex()), fxColor);
+        executeEffect(player, player.level(), spec.soulType(), spec, skillDmg, affinity, fxColor);
+    }
+
+    private static void playSkillCastAnimation(ServerPlayer player, MartialSoulType soulType,
+                                               SkillDefinitions.SkillSpec spec, int ringIndex, int fxColor) {
+        String palAnim = switch (spec.kind()) {
+            case AVATAR, DOMAIN, ULTIMATE -> "hover_cast";
+            case SHIELD_ROAR -> soulType == MartialSoulType.HAOTIAN_HAMMER ? "haotian_shield_cast" : spec.palAnimation();
+            case WHIRLWIND -> soulType == MartialSoulType.HAOTIAN_HAMMER ? "haotian_whirlwind" : spec.palAnimation();
+            case FALLING_PROJECTILE -> "haotian_meteor_cast";
+            case ORBITING_GUARD -> "sword_guard_cast";
+            case SWORD_RAIN -> soulType == MartialSoulType.SEVEN_KILL_SWORD ? "sword_rain_cast" : spec.palAnimation();
+            case GRAVITY_PRESSURE, TITAN_GRAVITY_SLAM -> soulType == MartialSoulType.SEVEN_KILL_SWORD ? "sword_pressure_cast" : spec.palAnimation();
+            case BLINK_SLASH, PHANTOM_BLITZ -> "tiger_blink_cast";
+            case PRISON_CAGE -> "vine_prison_cast";
+            case PIERCING_BEAM -> soulType == MartialSoulType.BLUE_SILVER_GRASS ? "vine_spear_cast" : spec.palAnimation();
+            case CLEANSE_REGEN -> "vine_wildfire_cast";
+            case BUFF_COMBO -> soulType == MartialSoulType.WHITE_TIGER ? "tiger_transform_cast" : spec.palAnimation();
+            default -> spec.palAnimation();
+        };
         ModNetworking.broadcastPlayerAnimation(player, palAnim);
 
         float baseShake = switch (spec.kind()) {
             case ULTIMATE -> 0.55f;
-            case AVATAR, DOMAIN, FALLING_PROJECTILE, GRAVITY_PRESSURE -> 0.45f;
+            case AVATAR, DOMAIN, FALLING_PROJECTILE, GRAVITY_PRESSURE, TITAN_GRAVITY_SLAM -> 0.45f;
             default -> 0.25f;
         };
         float baseFov = (spec.kind() == SkillDefinitions.Kind.ULTIMATE || spec.kind() == SkillDefinitions.Kind.AVATAR) ? 0.14f : 0.06f;
-        ModNetworking.broadcastCinematic(player, ringIndex, baseShake, baseFov, 0, ring.tier().argb(), false);
-
-        executeEffect(player, player.level(), active.type(), spec, skillDmg, ring);
+        ModNetworking.broadcastCinematic(player, ringIndex, baseShake, baseFov, 0, fxColor, false);
     }
 
     public static void castDomainBranchSkill(ServerPlayer player, int slotIndex, int holdTicks) {
@@ -607,7 +663,7 @@ public final class SkillExecutor {
 
         double baseAtk = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         float rankFactor = 1.0f + data.getLevel() * 0.025f;
-        ModNetworking.broadcastPlayerAnimation(player, "awaken");
+        ModNetworking.broadcastPlayerAnimation(player, sustainMode ? "domain_sustain" : "domain_pulse");
 
         if (sustainMode) {
 
@@ -683,10 +739,11 @@ public final class SkillExecutor {
     }
 
     private static void executeEffect(ServerPlayer player, ServerLevel level, MartialSoulType soulType,
-                                      SkillDefinitions.SkillSpec spec, float dmg, SpiritRingData ring) {
+                                      SkillDefinitions.SkillSpec spec, float dmg, BeastAffinity affinity, int color) {
         Vec3 look = player.getLookAngle().normalize();
         Vec3 forwardCenter = resolveAimTargetPos(player, level, 12.0, 6.2);
-        int color = ring.tier().argb();
+        java.util.function.BiConsumer<LivingEntity, Float> onElemHit = (t, hitDmg) ->
+                ElementalCombatHelper.applyElementalImpact(player, t, affinity, hitDmg, true);
 
         switch (spec.kind()) {
             case MELEE_SLAM, ARMOR_BREAK_STRIKE -> {
@@ -703,6 +760,7 @@ public final class SkillExecutor {
                 damageArea(level, player, slamPos, heavy ? 6.6 : 5.8, dmg, target -> {
                     target.addEffect(new MobEffectInstance(ModMobEffects.HAMMER_SHOCK, 95, heavy ? 1 : 0));
                     target.push(look.x * 0.95, 0.52, look.z * 0.95);
+                    onElemHit.accept(target, dmg);
                 });
             }
             case SHIELD_ROAR -> {
@@ -718,6 +776,7 @@ public final class SkillExecutor {
                 damageArea(level, player, player.position(), 7.2, dmg, target -> {
                     Vec3 away = target.position().subtract(player.position()).normalize();
                     target.push(away.x * 1.25, 0.45, away.z * 1.25);
+                    onElemHit.accept(target, dmg);
                 });
             }
             case WHIRLWIND -> {
@@ -733,6 +792,7 @@ public final class SkillExecutor {
                 damageArea(level, player, player.position(), 7.4, dmg, target -> {
                     Vec3 pull = player.position().subtract(target.position()).normalize().scale(0.65);
                     target.push(pull.x, 0.25, pull.z);
+                    onElemHit.accept(target, dmg);
                 });
             }
             case BUFF_COMBO -> {
@@ -744,12 +804,12 @@ public final class SkillExecutor {
                 }
                 SkillEffectEntity aura = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
                 aura.setPos(player.getX(), player.getY(), player.getZ());
-                aura.configure(player, SkillEffectEntity.KIND_MAGIC_CIRCLE, soulType.themeColor(), 0.78f, 0.0f, 5.2f, 36, Vec3.ZERO,
+                aura.configure(player, SkillEffectEntity.KIND_MAGIC_CIRCLE, color, 0.78f, 0.0f, 5.2f, 36, Vec3.ZERO,
                         SkillEffectEntity.CIRCLE_PLAIN);
                 level.addFreshEntity(aura);
                 level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 32, 1.6, 0.9, 1.6, 0.08);
                 if (dmg > 0) {
-                    damageArea(level, player, forwardCenter, 6.2, dmg, t -> {});
+                    damageArea(level, player, forwardCenter, 6.2, dmg, t -> onElemHit.accept(t, dmg));
                 }
             }
             case FALLING_PROJECTILE -> {
@@ -776,6 +836,7 @@ public final class SkillExecutor {
                 level.addFreshEntity(vines);
                 damageArea(level, player, bindPos, 6.4, dmg, target -> {
                     target.addEffect(new MobEffectInstance(ModMobEffects.SPIRIT_BIND, 110, 1));
+                    onElemHit.accept(target, dmg);
                 });
                 level.sendParticles(ParticleTypes.GLOW, bindPos.x, bindPos.y + 0.6, bindPos.z, 36, 2.5, 0.8, 2.5, 0.06);
             }
@@ -790,6 +851,7 @@ public final class SkillExecutor {
                     target.addEffect(new MobEffectInstance(MobEffects.POISON, 130, 1));
                     target.addEffect(new MobEffectInstance(ModMobEffects.SPIRIT_BIND, 55, 0));
                     player.heal(2.5f);
+                    onElemHit.accept(target, dmg);
                 });
             }
             case WEB_SNARE, PRISON_CAGE -> {
@@ -844,7 +906,10 @@ public final class SkillExecutor {
                         color, 2.15f, 0.0f, 5.0f, 22, look.scale(0.65));
                 level.addFreshEntity(dashFx);
                 level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.95f, 1.35f);
-                damageArea(level, player, dest, 5.8, dmg, t -> t.push(look.x * 0.85, 0.35, look.z * 0.85));
+                damageArea(level, player, dest, 5.8, dmg, t -> {
+                    t.push(look.x * 0.85, 0.35, look.z * 0.85);
+                    onElemHit.accept(t, dmg);
+                });
             }
             case ORBITING_GUARD -> {
                 player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 150, 1));
@@ -854,7 +919,10 @@ public final class SkillExecutor {
                 guard.configure(player, SkillEffectEntity.KIND_SWORD_RAIN, color, 1.45f, 0.0f, 6.0f, 45, Vec3.ZERO);
                 level.addFreshEntity(guard);
                 level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1f, 1.2f);
-                damageArea(level, player, player.position(), 6.2, dmg, t -> t.push(0, 0.4, 0));
+                damageArea(level, player, player.position(), 6.2, dmg, t -> {
+                    t.push(0, 0.4, 0);
+                    onElemHit.accept(t, dmg);
+                });
             }
             case GRAVITY_PRESSURE -> {
                 level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.95f, 0.68f);
@@ -866,6 +934,7 @@ public final class SkillExecutor {
                 damageArea(level, player, player.position(), 11.0, dmg, target -> {
                     target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 110, 3));
                     target.addEffect(new MobEffectInstance(ModMobEffects.DOMAIN_PRESSURE, 110, 1));
+                    onElemHit.accept(target, dmg);
                 });
             }
             case SWORD_RAIN -> {
@@ -965,6 +1034,118 @@ public final class SkillExecutor {
                 director.configure(player, SkillEffectEntity.KIND_MAGIC_CIRCLE, color, 1.65f, dmg, 11.0f, 62, Vec3.ZERO, choreoMode);
                 level.addFreshEntity(director);
                 level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.35f, 0.65f);
+            }
+            case VENOM_ERUPTION -> {
+                Vec3 venomZone = resolveAimTargetPos(player, level, 15.0, 8.5);
+                level.playSound(null, player.blockPosition(), SoundEvents.SPORE_BLOSSOM_BREAK, SoundSource.PLAYERS, 1.25f, 0.75f);
+                SkillEffectEntity circle = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                circle.setPos(venomZone.x, venomZone.y, venomZone.z);
+                circle.configure(player, SkillEffectEntity.KIND_MAGIC_CIRCLE, BeastAffinity.VENOM.primaryColor(),
+                        1.15f, 0.0f, 6.5f, 36, Vec3.ZERO, SkillEffectEntity.CIRCLE_PLAIN);
+                level.addFreshEntity(circle);
+                int fxKind = switch (soulType) {
+                    case HAOTIAN_HAMMER -> SkillEffectEntity.KIND_FALLING_HAMMER;
+                    case SEVEN_KILL_SWORD -> SkillEffectEntity.KIND_FLYING_SWORD;
+                    case WHITE_TIGER -> SkillEffectEntity.KIND_ENERGY_WAVE;
+                    case BLUE_SILVER_GRASS -> SkillEffectEntity.KIND_VINE_PRISON;
+                };
+                SkillEffectEntity burst = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                burst.setPos(venomZone.x, venomZone.y + 0.5, venomZone.z);
+                burst.configure(player, fxKind, BeastAffinity.VENOM.primaryColor(), 1.85f, 0.0f, 6.0f, 34, Vec3.ZERO);
+                level.addFreshEntity(burst);
+                level.sendParticles(ParticleTypes.WITCH, venomZone.x, venomZone.y + 0.9, venomZone.z, 46, 2.4, 0.9, 2.4, 0.08);
+                damageArea(level, player, venomZone, 6.8, dmg, target -> {
+                    target.addEffect(new MobEffectInstance(MobEffects.POISON, 160, 2));
+                    target.addEffect(new MobEffectInstance(ModMobEffects.VENOM_CORROSION, 140, 1));
+                    onElemHit.accept(target, dmg);
+                });
+            }
+            case PHANTOM_BLITZ -> {
+                Vec3 eye = player.getEyePosition();
+                Vec3 wishEnd = eye.add(look.scale(13.0));
+                var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                        eye, wishEnd,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE,
+                        player
+                ));
+                Vec3 dest = hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                        ? hit.getLocation().subtract(look.scale(0.85))
+                        : player.position().add(look.scale(12.0));
+                Vec3 startPos = player.position();
+                player.teleportTo(dest.x, dest.y + 0.15, dest.z);
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 120, 1));
+
+                SkillEffectEntity ghostArc = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                ghostArc.setPos(dest.x, dest.y + 0.5, dest.z);
+                ghostArc.configure(player,
+                        soulType == MartialSoulType.SEVEN_KILL_SWORD ? SkillEffectEntity.KIND_FLYING_SWORD : SkillEffectEntity.KIND_ENERGY_WAVE,
+                        BeastAffinity.SHADOW.primaryColor(), 2.35f, 0.0f, 5.8f, 24, look.scale(0.65));
+                level.addFreshEntity(ghostArc);
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, dest.x, dest.y + 1.0, dest.z, 34, 1.4, 0.7, 1.4, 0.06);
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.05f, 1.4f);
+
+                damageArea(level, player, startPos.lerp(dest, 0.5), 5.6, dmg * 0.52f, target -> onElemHit.accept(target, dmg * 0.52f));
+                damageArea(level, player, dest, 6.2, dmg * 0.85f, target -> {
+                    target.push(look.x * 0.75, 0.35, look.z * 0.75);
+                    onElemHit.accept(target, dmg * 0.85f);
+                });
+            }
+            case TITAN_GRAVITY_SLAM -> {
+                Vec3 slamCenter = resolveAimTargetPos(player, level, 14.0, 7.5);
+                level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.15f, 0.62f);
+                SkillEffectEntity.spawnEarthShatter(level, player, slamCenter, 2.15f);
+                SkillEffectEntity slamFx = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                slamFx.setPos(slamCenter.x, slamCenter.y, slamCenter.z);
+                slamFx.configure(player,
+                        soulType == MartialSoulType.BLUE_SILVER_GRASS ? SkillEffectEntity.KIND_VINE_PRISON : SkillEffectEntity.KIND_FALLING_HAMMER,
+                        BeastAffinity.GRAVITY.primaryColor(), 2.25f, 0.0f, 8.0f, 36, Vec3.ZERO);
+                level.addFreshEntity(slamFx);
+                SkillEffectEntity circle = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                circle.setPos(slamCenter.x, slamCenter.y, slamCenter.z);
+                circle.configure(player, SkillEffectEntity.KIND_MAGIC_CIRCLE, BeastAffinity.GRAVITY.primaryColor(),
+                        1.28f, 0.0f, 8.5f, 38, Vec3.ZERO, SkillEffectEntity.CIRCLE_PLAIN);
+                level.addFreshEntity(circle);
+                damageArea(level, player, slamCenter, 8.4, dmg, target -> {
+                    Vec3 pull = slamCenter.subtract(target.position());
+                    double len = Math.max(0.25, pull.length());
+                    target.push(pull.x / len * 0.85, 0.25, pull.z / len * 0.85);
+                    target.addEffect(new MobEffectInstance(ModMobEffects.GRAVITY_CRUSH, 120, 1));
+                    target.addEffect(new MobEffectInstance(ModMobEffects.HAMMER_SHOCK, 90, 0));
+                    onElemHit.accept(target, dmg);
+                });
+            }
+            case FROST_SPIKE_BURST -> {
+                Vec3 frostCenter = resolveAimTargetPos(player, level, 15.0, 8.0);
+                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.2f, 1.25f);
+                SkillEffectEntity spikeFx = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                spikeFx.setPos(frostCenter.x, frostCenter.y + 0.35, frostCenter.z);
+                spikeFx.configure(player,
+                        soulType == MartialSoulType.SEVEN_KILL_SWORD ? SkillEffectEntity.KIND_SWORD_RAIN : SkillEffectEntity.KIND_DOMAIN_AURA,
+                        BeastAffinity.FROST.primaryColor(), 1.55f, 0.0f, 7.2f, 36, Vec3.ZERO);
+                level.addFreshEntity(spikeFx);
+                level.sendParticles(ParticleTypes.SNOWFLAKE, frostCenter.x, frostCenter.y + 1.0, frostCenter.z, 64, 3.0, 1.0, 3.0, 0.09);
+                damageArea(level, player, frostCenter, 7.4, dmg, target -> {
+                    target.setTicksFrozen(Math.min(300, target.getTicksFrozen() + 180));
+                    target.addEffect(new MobEffectInstance(ModMobEffects.FROST_SHACKLE, 130, 1));
+                    onElemHit.accept(target, dmg);
+                });
+            }
+            case DARK_GOLD_REND -> {
+                Vec3 rendPos = resolveAimTargetPos(player, level, 11.5, 5.5);
+                level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.3f, 0.78f);
+                SkillEffectEntity rendFx = new SkillEffectEntity(ModEntities.SKILL_EFFECT.get(), level);
+                rendFx.setPos(rendPos.x, rendPos.y + 0.5, rendPos.z);
+                rendFx.configure(player,
+                        soulType == MartialSoulType.HAOTIAN_HAMMER ? SkillEffectEntity.KIND_FALLING_HAMMER : SkillEffectEntity.KIND_FLYING_SWORD,
+                        BeastAffinity.DARK_GOLD.primaryColor(), 2.15f, 0.0f, 6.2f, 28, look.scale(0.45));
+                level.addFreshEntity(rendFx);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, rendPos.x, rendPos.y + 1.0, rendPos.z, 44, 2.2, 0.8, 2.2, 0.16);
+                damageArea(level, player, rendPos, 6.8, dmg, target -> {
+                    target.addEffect(new MobEffectInstance(ModMobEffects.HAMMER_SHOCK, 120, 2));
+                    player.heal(Math.min(6.0f, dmg * 0.14f));
+                    onElemHit.accept(target, dmg);
+                });
             }
         }
     }

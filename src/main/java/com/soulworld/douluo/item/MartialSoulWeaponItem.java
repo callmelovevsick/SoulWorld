@@ -26,6 +26,10 @@ public class MartialSoulWeaponItem extends Item implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation CHARGE_ANIM = RawAnimation.begin().thenLoop("charge");
+    private static final RawAnimation STRIKE_ANIM = RawAnimation.begin().thenLoop("strike");
+
+    public static java.util.function.IntSupplier clientWeaponAnimState = () -> 0;
 
     public MartialSoulWeaponItem(MartialSoulType soulType, Properties properties) {
         super(properties);
@@ -38,7 +42,16 @@ public class MartialSoulWeaponItem extends Item implements GeoItem {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("idle_controller", 0, state -> state.setAndContinue(IDLE_ANIM)));
+        controllers.add(new AnimationController<>("idle_controller", 2, state -> {
+            var perspective = state.getData(software.bernie.geckolib.constant.DataTickets.ITEM_RENDER_PERSPECTIVE);
+            if (perspective != null && (perspective.firstPerson() || perspective == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                    || perspective == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND)) {
+                int st = clientWeaponAnimState.getAsInt();
+                if (st == 1) return state.setAndContinue(CHARGE_ANIM);
+                if (st == 2) return state.setAndContinue(STRIKE_ANIM);
+            }
+            return state.setAndContinue(IDLE_ANIM);
+        }));
     }
 
     @Override

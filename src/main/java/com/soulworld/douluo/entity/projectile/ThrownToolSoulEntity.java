@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -25,11 +26,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -43,8 +47,12 @@ import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -69,6 +77,9 @@ public class ThrownToolSoulEntity extends Entity implements GeoEntity {
     private int embedTick = -1;
     private BlockPos embeddedBlockPos = BlockPos.ZERO;
     private final Set<Integer> flightHitIds = new HashSet<>();
+
+    private record PartedWater(BlockPos pos, BlockState state, int restoreTick) {}
+    private final Map<BlockPos, PartedWater> partedWaters = new HashMap<>();
 
     public ThrownToolSoulEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -149,6 +160,7 @@ public class ThrownToolSoulEntity extends Entity implements GeoEntity {
         }
 
         ServerLevel serverLevel = (ServerLevel) this.level();
+        processPartedWaters(serverLevel);
 
         if (!isEmbedded()) {
             tickInFlight(serverLevel);
@@ -173,6 +185,7 @@ public class ThrownToolSoulEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_DIR_Z, (float) normDir.z);
 
         Vec3 next = pos.add(vel);
+        partWaterAround(level, pos, isHaotianHammer() ? 1.8 : 1.35, 24, false);
 
         AABB sweepBox = new AABB(pos, next).inflate(1.0);
         Entity owner = level.getEntity(ownerUuid);
@@ -231,6 +244,8 @@ public class ThrownToolSoulEntity extends Entity implements GeoEntity {
         this.setPos(anchorPos.x, anchorPos.y, anchorPos.z);
 
         level.explode(this, hitLoc.x, hitLoc.y, hitLoc.z, 2.4f, false, Level.ExplosionInteraction.NONE);
+        displaceWeakBlocks(level, hitLoc, blockPos);
+        partWaterAround(level, hitLoc, isHaotianHammer() ? 4.4 : 3.2, 42, true);
 
         BlockState hitState = level.getBlockState(blockPos);
         if (hitState.isAir()) hitState = Blocks.STONE.defaultBlockState();
@@ -288,6 +303,148 @@ public class ThrownToolSoulEntity extends Entity implements GeoEntity {
         if (owner instanceof ServerPlayer sp) {
             com.soulworld.douluo.network.ModNetworking.broadcastCinematic(sp, -1, 0.65f, 0.12f, 2, getThemeColor(), false);
         }
+    }
+
+    private boolean isWeakEjectableBlock(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.isAir() || !state.getFluidState().isEmpty()) return false;
+        if (pos.equals(embeddedBlockPos)) return false;
+        if (level.getBlockEntity(pos) != null) return false;
+        if (state.is(Blocks.BEDROCK) || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_PORTAL_FRAME)
+                || state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)) {
+            return false;
+        }
+        float speed = state.getDestroySpeed(level, pos);
+        return speed >= 0.0f && speed <= 1.65f;
+    }
+
+    private void displaceWeakBlocks(ServerLevel level, Vec3 hitLoc, BlockPos centerPos) {
+        int rad = isHaotianHammer() ? 3 : 2;
+        double maxR = isHaotianHammer() ? 3.2 : 2.3;
+        List<BlockPos> candidates = new ArrayList<>();
+        for (int dx = -rad; dx <= rad; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -rad; dz <= rad; dz++) {
+                    BlockPos p = centerPos.offset(dx, dy, dz);
+                    double dist = Math.sqrt(dx * dx + dy * dy * 1.4 + dz * dz);
+                    if (dist > maxR) continue;
+                    BlockState state = level.getBlockState(p);
+                    if (!isWeakEjectableBlock(level, p, state)) continue;
+                    double chance = isHaotianHammer()
+                            ? (0.78 - 0.34 * (dist / maxR))
+                            : (0.50 - 0.24 * (dist / maxR));
+                    if (this.random.nextDouble() <= chance) {
+                        candidates.add(p);
+                    }
+                }
+            }
+        }
+
+        int launched = 0;
+        for (BlockPos p : candidates) {
+            BlockState state = level.getBlockState(p);
+            if (!isWeakEjectableBlock(level, p, state)) continue;
+            BlockState placeState = state.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : state;
+            double offX = p.getX() + 0.5 - hitLoc.x;
+            double offZ = p.getZ() + 0.5 - hitLoc.z;
+            double hDist = Math.hypot(offX, offZ);
+            double nx = hDist > 0.05 ? offX / hDist : Math.cos(this.random.nextDouble() * Math.PI * 2.0);
+            double nz = hDist > 0.05 ? offZ / hDist : Math.sin(this.random.nextDouble() * Math.PI * 2.0);
+
+            if (launched < 14 && state.isCollisionShapeFullBlock(level, p)) {
+                FallingBlockEntity fb = FallingBlockEntity.fall(level, p, placeState);
+                fb.dropItem = false;
+                double speed = 0.28 + this.random.nextDouble() * 0.26;
+                double vy = 0.42 + this.random.nextDouble() * 0.28;
+                fb.setDeltaMovement(nx * speed, vy, nz * speed);
+                fb.hurtMarked = true;
+                launched++;
+            } else {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                placeRimDeposit(level, centerPos, nx, nz, maxR, placeState);
+            }
+        }
+    }
+
+    private void placeRimDeposit(ServerLevel level, BlockPos centerPos, double nx, double nz, double maxR, BlockState state) {
+        double rimR = maxR + 0.8 + this.random.nextDouble() * 1.1;
+        int rx = centerPos.getX() + (int) Math.round(nx * rimR);
+        int rz = centerPos.getZ() + (int) Math.round(nz * rimR);
+        for (int y = centerPos.getY() + 3; y >= centerPos.getY() - 2; y--) {
+            BlockPos below = new BlockPos(rx, y - 1, rz);
+            BlockPos target = new BlockPos(rx, y, rz);
+            if (level.getBlockState(below).isSolid() && level.getBlockState(target).canBeReplaced()) {
+                level.setBlock(target, state, Block.UPDATE_ALL);
+                return;
+            }
+        }
+    }
+
+    private void partWaterAround(ServerLevel level, Vec3 center, double radius, int durationTicks, boolean spawnSplash) {
+        int rCeil = (int) Math.ceil(radius);
+        BlockPos cPos = BlockPos.containing(center);
+        int partedCount = 0;
+        for (int dx = -rCeil; dx <= rCeil; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -rCeil; dz <= rCeil; dz++) {
+                    if (dx * dx + dy * dy * 1.5 + dz * dz > radius * radius) continue;
+                    BlockPos p = cPos.offset(dx, dy, dz);
+                    BlockState st = level.getBlockState(p);
+                    if (!st.getFluidState().is(FluidTags.WATER)) continue;
+
+                    partedWaters.putIfAbsent(p.immutable(), new PartedWater(p.immutable(), st, this.tickCount + durationTicks));
+                    if (st.hasProperty(BlockStateProperties.WATERLOGGED) && st.getValue(BlockStateProperties.WATERLOGGED)) {
+                        level.setBlock(p, st.setValue(BlockStateProperties.WATERLOGGED, false), Block.UPDATE_CLIENTS);
+                    } else if (st.is(Blocks.WATER)) {
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                    partedCount++;
+                }
+            }
+        }
+        if (partedCount > 0) {
+            level.sendParticles(ParticleTypes.SPLASH, center.x, center.y + 0.35, center.z,
+                    spawnSplash ? 42 : 12, radius * 0.48, 0.45, radius * 0.48, 0.24);
+            level.sendParticles(ParticleTypes.BUBBLE_POP, center.x, center.y + 0.2, center.z,
+                    spawnSplash ? 24 : 8, radius * 0.4, 0.35, radius * 0.4, 0.14);
+            if (spawnSplash) {
+                level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + 0.25, center.z, 18, radius * 0.45, 0.18, radius * 0.45, 0.16);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 1.35f, 0.78f);
+            }
+        }
+    }
+
+    private void processPartedWaters(ServerLevel level) {
+        if (partedWaters.isEmpty()) return;
+        Iterator<Map.Entry<BlockPos, PartedWater>> it = partedWaters.entrySet().iterator();
+        while (it.hasNext()) {
+            PartedWater pw = it.next().getValue();
+            if (this.tickCount >= pw.restoreTick()) {
+                BlockState cur = level.getBlockState(pw.pos());
+                if (cur.isAir() || (cur.hasProperty(BlockStateProperties.WATERLOGGED) && !cur.getValue(BlockStateProperties.WATERLOGGED))) {
+                    level.setBlock(pw.pos(), pw.state(), Block.UPDATE_ALL);
+                }
+                it.remove();
+            }
+        }
+    }
+
+    private void restoreAllPartedWaters(ServerLevel level) {
+        if (partedWaters.isEmpty()) return;
+        for (PartedWater pw : partedWaters.values()) {
+            BlockState cur = level.getBlockState(pw.pos());
+            if (cur.isAir() || (cur.hasProperty(BlockStateProperties.WATERLOGGED) && !cur.getValue(BlockStateProperties.WATERLOGGED))) {
+                level.setBlock(pw.pos(), pw.state(), Block.UPDATE_ALL);
+            }
+        }
+        partedWaters.clear();
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (this.level() instanceof ServerLevel sl) {
+            restoreAllPartedWaters(sl);
+        }
+        super.remove(reason);
     }
 
     private void tickEmbeddedAftermath(ServerLevel level) {

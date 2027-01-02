@@ -160,9 +160,12 @@ public final class DouluoUiArt {
             case ULTIMATE -> SKILL_ICON_ULTIMATE;
             case BUFF_COMBO -> soulType == MartialSoulType.WHITE_TIGER ? SKILL_ICON_CLAW
                     : (soulType == MartialSoulType.HAOTIAN_HAMMER ? SKILL_ICON_HAMMER : SKILL_ICON_DOMAIN);
-            case WHIRLWIND, PIERCING_BEAM, CROSS_WAVE, BLINK_SLASH, DASH_SLASH ->
+            case WHIRLWIND, PIERCING_BEAM, CROSS_WAVE, BLINK_SLASH, DASH_SLASH,
+                 PHANTOM_BLITZ, FROST_SPIKE_BURST, DARK_GOLD_REND ->
                     soulType == MartialSoulType.WHITE_TIGER ? SKILL_ICON_CLAW
                             : (soulType == MartialSoulType.BLUE_SILVER_GRASS ? SKILL_ICON_VINE : SKILL_ICON_SWORD);
+            case VENOM_ERUPTION -> SKILL_ICON_VINE;
+            case TITAN_GRAVITY_SLAM -> SKILL_ICON_HAMMER;
         };
     }
 

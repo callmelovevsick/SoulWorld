@@ -56,7 +56,11 @@ public final class SoulWorldCommand {
                                 .executes(ctx -> setLevel(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "level")))))
                 .then(Commands.literal("addring")
                         .then(Commands.argument("years", IntegerArgumentType.integer(10, 1_500_000))
-                                .executes(ctx -> addRing(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "years")))))
+                                .executes(ctx -> addRing(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "years"), "mandala_snake"))
+                                .then(Commands.argument("beast", StringArgumentType.word())
+                                        .executes(ctx -> addRing(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "years"),
+                                                StringArgumentType.getString(ctx, "beast"))))))
                 .then(Commands.literal("givebone")
                         .then(Commands.argument("slot", StringArgumentType.word())
                                 .then(Commands.argument("years", IntegerArgumentType.integer(100, 1_000_000))
@@ -111,11 +115,13 @@ public final class SoulWorldCommand {
         return 1;
     }
 
-    private static int addRing(CommandSourceStack src, int years) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int addRing(CommandSourceStack src, int years, String beastStr) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = src.getPlayerOrException();
         PlayerSoulData data = SoulDataHelper.get(player);
         int soulIdx = Math.max(0, data.getActiveSoulIndex());
-        SpiritRingData ring = new SpiritRingData(years, Identifier.fromNamespaceAndPath(SoulWorldMod.MOD_ID, "mandala_snake"), "Spirit Beast", 0);
+        com.soulworld.douluo.core.model.BeastAffinity affinity = com.soulworld.douluo.core.model.BeastAffinity.fromBeastId(beastStr);
+        String beastName = Component.translatable(affinity.beastTranslationKey()).getString();
+        SpiritRingData ring = new SpiritRingData(years, affinity.beastEntityId(), beastName, 0);
         return CultivationManager.attachSpiritRing(player, soulIdx, ring) ? 1 : 0;
     }
 

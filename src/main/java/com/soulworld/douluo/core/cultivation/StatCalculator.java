@@ -44,10 +44,52 @@ public final class StatCalculator {
         int level = data.getLevel();
         int totalRings = 0;
         double totalRingPower = 0.0;
+        double elemHpBonus = 0.0;
+        double elemAtkBonus = 0.0;
+        double elemArmorBonus = 0.0;
+        double elemSpeedBonus = 0.0;
+        double elemSpBonus = 0.0;
+        double elemCritChance = 0.0;
+        double elemCritDmg = 0.0;
+        double elemArmorPen = 0.0;
+        double elemTrueDmg = 0.0;
+        double elemLifesteal = 0.0;
+        double elemDodge = 0.0;
+
         for (MartialSoulEntry entry : data.getMartialSouls()) {
             totalRings += entry.rings().size();
+            boolean isActiveEntry = (entry == data.getActiveSoul());
+            double soulWeight = isActiveEntry ? 1.0 : 0.40;
             for (SpiritRingData ring : entry.rings()) {
-                totalRingPower += ring.powerMultiplier();
+                double rp = ring.powerMultiplier();
+                totalRingPower += rp;
+                double w = rp * soulWeight;
+                switch (ring.affinity()) {
+                    case VENOM -> {
+                        elemCritChance += 2.2 * w;
+                        elemArmorPen += 2.4 * w;
+                    }
+                    case SHADOW -> {
+                        elemDodge += 1.8 * w;
+                        elemCritDmg += 7.5 * w;
+                        elemSpeedBonus += 0.012 * w;
+                    }
+                    case GRAVITY -> {
+                        elemHpBonus += 2.2 * w;
+                        elemAtkBonus += 0.75 * w;
+                        elemTrueDmg += 0.45 * w;
+                    }
+                    case FROST -> {
+                        elemArmorBonus += 1.25 * w;
+                        elemSpBonus += 32.0 * w;
+                        elemArmorPen += 2.0 * w;
+                    }
+                    case DARK_GOLD -> {
+                        elemAtkBonus += 0.90 * w;
+                        elemLifesteal += 1.35 * w;
+                        elemTrueDmg += 0.55 * w;
+                    }
+                }
             }
         }
 
@@ -66,22 +108,22 @@ public final class StatCalculator {
             }
         }
 
-        double baseHpBonus = level * 0.45 + totalRings * 2.0 + boneHp;
-        double baseAtkBonus = level * 0.12 + totalRingPower * 0.36 + boneAtk;
-        double baseArmorBonus = level * 0.10 + totalRings * 0.7 + boneArmor;
-        double baseSpeedBonus = Math.min(0.45, level * 0.0025 + totalRings * 0.015);
+        double baseHpBonus = level * 0.45 + totalRings * 2.0 + boneHp + elemHpBonus;
+        double baseAtkBonus = level * 0.12 + totalRingPower * 0.36 + boneAtk + elemAtkBonus;
+        double baseArmorBonus = level * 0.10 + totalRings * 0.7 + boneArmor + elemArmorBonus;
+        double baseSpeedBonus = Math.min(0.55, level * 0.0025 + totalRings * 0.015 + elemSpeedBonus);
 
-        double maxSoulPower = 100.0 + level * 18.0 + data.getInnateSpiritPower() * 15.0 + totalRingPower * 35.0 + boneSoul;
+        double maxSoulPower = 100.0 + level * 18.0 + data.getInnateSpiritPower() * 15.0 + totalRingPower * 35.0 + boneSoul + elemSpBonus;
         double maxMentalPower = 100.0 + level * 10.0 + totalRingPower * 25.0 + boneMental;
 
         MartialSoulEntry active = data.getActiveSoul();
         double activeAtk = 0.0, activeArmor = 0.0, activeSpeed = 0.0;
-        double critChance = 5.0 + level * 0.22 + boneCrit;
-        double critDmg = 150.0 + level * 0.7 + totalRings * 5.0;
-        double armorPen = level * 0.18 + totalRings * 1.4;
-        double trueDmg = totalRingPower * 0.25;
-        double lifesteal = boneCrit * 0.35;
-        double dodge = level * 0.12;
+        double critChance = 5.0 + level * 0.22 + boneCrit + elemCritChance;
+        double critDmg = 150.0 + level * 0.7 + totalRings * 5.0 + elemCritDmg;
+        double armorPen = level * 0.18 + totalRings * 1.4 + elemArmorPen;
+        double trueDmg = totalRingPower * 0.25 + elemTrueDmg;
+        double lifesteal = boneCrit * 0.35 + elemLifesteal;
+        double dodge = level * 0.12 + elemDodge;
 
         if (active != null) {
             MartialSoulType type = active.type();

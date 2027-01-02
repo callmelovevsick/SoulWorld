@@ -4,10 +4,13 @@ import com.soulworld.douluo.SoulWorldMod;
 import com.soulworld.douluo.client.DouluoCinematicEffects;
 import com.soulworld.douluo.client.SoulWorldKeybinds;
 import com.soulworld.douluo.core.cultivation.CultivationManager;
+import com.soulworld.douluo.core.cultivation.ElementalCombatHelper;
 import com.soulworld.douluo.core.cultivation.SoulDataHelper;
+import com.soulworld.douluo.core.model.BeastAffinity;
 import com.soulworld.douluo.core.model.MartialSoulEntry;
 import com.soulworld.douluo.core.model.MartialSoulType;
 import com.soulworld.douluo.core.model.PlayerSoulData;
+import com.soulworld.douluo.core.model.SpiritRingData;
 import com.soulworld.douluo.core.model.SpiritRingTier;
 import com.soulworld.douluo.registry.ModItems;
 import com.soulworld.douluo.registry.ModMobEffects;
@@ -422,15 +425,18 @@ public final class SoulHudOverlay {
                         gg.renderOutline(nx - 1, ny - 1, nodeSize + 2, nodeSize + 2, (pulseAlpha << 24) | 0xFDE047);
                     }
 
-                    SkillDefinitions.SkillSpec spec = SkillDefinitions.get(skillSoul.type(), i);
-                    int iconIdx = Math.clamp(DouluoUiArt.resolveSkillIcon(skillSoul.type(), spec), 0, 7);
-                    int icU = (iconIdx % 6) * 44;
-                    int icV = 300 + (iconIdx / 6) * 48;
-                    blitHud(gg, nx + 5, ny + 5, 18, 18, icU, icV, 40, 40);
+                    SpiritRingData ringData = skillSoul.rings().get(i);
+                    SkillDefinitions.SkillSpec spec = SkillDefinitions.resolveForRing(skillSoul.type(), ringData, i);
+                    if (spec != null) {
+                        gg.blit(RenderPipelines.GUI_TEXTURED, spec.iconTexture(),
+                                nx + 5, ny + 5, 0f, 0f, 18, 18, 64, 64, 64, 64);
+                    }
 
-                    SpiritRingTier tier = skillSoul.rings().get(i).tier();
+                    SpiritRingTier tier = ringData.tier();
                     int tierCol = DouluoUiArt.tierAccentColor(tier);
                     gg.fill(nx + 8, ny + nodeSize - 4, nx + nodeSize - 8, ny + nodeSize - 2, tierCol);
+                    BeastAffinity elem = ringData.affinity();
+                    gg.fill(nx + 5, ny + nodeSize - 4, nx + 7, ny + nodeSize - 2, elem.primaryColor());
 
                     boolean onCd = false;
                     boolean lowSp = false;
@@ -453,14 +459,17 @@ public final class SoulHudOverlay {
                             isSelected ? 0xFFFDE047 : 0xFFF1F5F9, true);
 
                     if (isSelected && spec != null && rawAnim > 0.7f) {
-                        String sName = Component.translatable(skillSoul.type().skillTranslationKey(i)).getString();
+                        String sName = Component.translatable(spec.translationKey()).getString();
+                        String elemName = Component.translatable(elem.elementTranslationKey()).getString();
+                        int resTier = ElementalCombatHelper.resonanceTier(skillSoul, elem);
+                        String resTag = resTier > 0 ? " (C" + resTier + ")" : "";
                         String tag = isHolding
                                 ? Component.translatable("hud.soulworld.holding_skill", (i + 1), sName).getString()
-                                : "[" + (i + 1) + "] " + sName + " · " + (int) spec.spiritCost() + " HL";
+                                : "[" + (i + 1) + "] " + sName + " [" + elemName + resTag + "] · " + (int) spec.spiritCost() + " HL";
                         int pw = font.width(tag) + 10;
                         int px = Math.max(4, sw - pw - 10);
                         int py = Math.max(24, anchorCy - 124);
-                        int border = isHolding ? 0xFFFDE047 : (onCd ? 0xFFF43F5E : (lowSp ? 0xFF38BDF8 : 0xFFFDE047));
+                        int border = isHolding ? 0xFFFDE047 : (onCd ? 0xFFF43F5E : (lowSp ? 0xFF38BDF8 : elem.primaryColor()));
                         DouluoUiArt.drawPillBadge(gg, px, py, pw, 13, 0xE20A1020, border);
                         gg.drawString(font, tag, px + 5, py + 3, isHolding ? 0xFFFDE047 : 0xFFF8FAFC, true);
                     }

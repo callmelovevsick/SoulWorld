@@ -1,77 +1,111 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "spin": {
-      "loop": true,
-      "animation_length": 1,
+    "spawn": {
+      "animation_length": 0.35,
       "bones": {
         "sky_circle": {
-          "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.0": {
-              "post": [
-                0,
-                -360,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+          "scale": {
+            "0.0": [
+              0.2,
+              1.0,
+              0.2
+            ],
+            "0.35": [
+              1.1,
+              1.0,
+              1.1
+            ]
           }
         },
         "swords_cluster": {
-          "rotation": {
-            "0.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.0": {
-              "post": [
-                0,
-                90,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
-          },
           "position": {
-            "0.0": {
-              "post": [
-                0,
-                12,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "0.5": {
-              "post": [
-                0,
-                -3,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            },
-            "1.0": {
-              "post": [
-                0,
-                0,
-                0
-              ],
-              "lerp_mode": "catmullrom"
-            }
+            "0.0": [
+              0.0,
+              4.0,
+              0.0
+            ],
+            "0.35": [
+              0.0,
+              0.0,
+              0.0
+            ]
           }
         }
       }
+    },
+    "spin": {
+      "animation_length": 1.0,
+      "bones": {
+        "sky_circle": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "1.0": [
+              0.0,
+              360.0,
+              0.0
+            ]
+          }
+        },
+        "swords_cluster": {
+          "position": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.5": [
+              0.0,
+              -1.2,
+              0.0
+            ],
+            "1.0": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "loop": true
+    },
+    "end": {
+      "animation_length": 0.3,
+      "bones": {
+        "sky_circle": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "0.3": [
+              0.1,
+              1.0,
+              0.1
+            ]
+          }
+        },
+        "swords_cluster": {
+          "position": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.3": [
+              0.0,
+              -8.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "loop": "hold_on_last_frame"
     }
   }
 }
